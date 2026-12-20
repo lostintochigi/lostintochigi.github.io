@@ -39,7 +39,8 @@
     "data:fountains": "node scripts/build-fountains.mjs",
     "data:michelin": "node scripts/build-michelin.mjs",
     "data:michelin-tokyo": "node scripts/build-michelin.mjs --city tokyo",
-    "data:ramen": "node scripts/build-ramen.mjs"
+    "data:ramen": "node scripts/build-ramen.mjs",
+    "data:hyakumeiten": "node scripts/build-hyakumeiten.mjs"
   },
   "eslintConfig": {
     "extends": [

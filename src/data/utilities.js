@@ -10,6 +10,7 @@
 //                   • any external link (GitHub repo, Vercel app, etc.)
 //   tags        – optional list of short labels
 //   date        – optional, e.g. '2026-11'
+//   group       – optional heading; cards with the same group are shown together after the ungrouped ones
 //
 // Example:
 //   {
@@ -19,6 +20,24 @@
 //     tags: ['dev', 'json'],
 //     date: '2026-11',
 //   },
+
+import hyakumeitenGenres from './hyakumeiten-genres.json'
+import hyakumeitenIndex from './hyakumeiten-index.json'
+
+// One card per Tabelog Hyakumeiten genre (written by scripts/build-hyakumeiten.mjs).
+const hyakumeiten = hyakumeitenGenres.genres
+    .map((g) => ({ g, i: hyakumeitenIndex.find((x) => x.key === g.key) }))
+    .filter(({ i }) => i && i.count > 0)
+    .map(({ g, i }) => ({
+        name: `${g.label} Hyakumeiten`,
+        description: `Tabelog's top-100 ${g.about} (${i.areas.join(', ')}), ${
+            i.editions > 1 ? `every edition from ${i.firstYear} to ${i.latestYear}` : `${i.latestYear} edition`
+        }, on a map. ${i.count.toLocaleString('en-US')} shops; filter by year, area, budget and open now.`,
+        url: `/utilities/hyakumeiten/${g.key}`,
+        tags: ['japan', 'map', 'food'],
+        date: '2026-12',
+        group: 'Tabelog Hyakumeiten maps (食べログ 百名店)',
+    }))
 
 const utilities = [
     {
@@ -53,6 +72,7 @@ const utilities = [
         tags: ['tokyo', 'map', 'ramen'],
         date: '2026-11',
     },
+    ...hyakumeiten,
 ]
 
 export default utilities

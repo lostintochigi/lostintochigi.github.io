@@ -51,6 +51,26 @@ rows into shops (by Japanese name) and writes `public/data/try-ramen.json`. Rebu
 report in `data/try-ramen-report.md`. Fixes and per-edition notes (e.g. "partial") go in
 `data/try-ramen-overrides.json`. Note: tokyoramenoftheyear.com's robots.txt disallows AI crawlers.
 
+### Tabelog Hyakumeiten maps (`/utilities/hyakumeiten/<genre>`)
+
+One map per Tabelog 百名店 genre (ramen, sushi, yakiniku…, 36 genres), with every edition from 2017 on and a year
+picker. Genres, English labels and renamed list slugs live in `src/data/hyakumeiten-genres.json`; each genre gets a
+card on `/utilities` automatically.
+
+1. Scrape (Python 3 stdlib only; best run on a machine that stays on, e.g. in tmux on a lab server):
+   `python3 scripts/scrape-hyakumeiten.py --out data/hyakumeiten/raw --history --workers 16 --rate 10`
+   It reads every list on award.tabelog.com/hyakumeiten (and, with `--history`, every past edition), then each
+   shop's Japanese and English Tabelog page. Re-running resumes and only fetches what's missing; it stops by itself
+   if Tabelog starts answering 403/429. Afterwards run it once more with `--recheck-flagged` to record closed/moved
+   banners and the new location of moved shops.
+2. `npm run data:hyakumeiten` writes `public/data/hyakumeiten/<genre>.json`, `src/data/hyakumeiten-index.json` and
+   `data/hyakumeiten-report.md` (missing pages, closed/moved shops, unknown list slugs).
+3. Fix a shop in `data/hyakumeiten-overrides.json` (`{"overrides": {"<tabelog id>": {"lat": …, "lng": …}}}`), rebuild,
+   `npm run deploy`.
+
+Only facts are published (name, address, position, hours, budget, selection years) with a link to each Tabelog page;
+no ratings, reviews or photos. `data/hyakumeiten/raw/` is git-ignored.
+
 ---
 
 # Getting Started with Create React App

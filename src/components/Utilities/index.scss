@@ -81,6 +81,17 @@
         animation: fadeInUp 1s 1.5s backwards;
     }
 
+    .utilities-group + .utilities-group { margin-top: 40px; }
+
+    .utilities-group-title {
+        margin: 0 0 16px 0;
+        font-family: 'Coolvetica';
+        font-size: 28px;
+        font-weight: 400;
+        letter-spacing: 1px;
+        color: #ffd700;
+    }
+
     .utility-card {
         display: flex;
         flex-direction: column;

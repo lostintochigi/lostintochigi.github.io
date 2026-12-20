@@ -21,3 +21,7 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Raw Tabelog scrape (rebuild input only; not published). See README: Tabelog Hyakumeiten maps.
+/data/hyakumeiten/raw/
+__pycache__/

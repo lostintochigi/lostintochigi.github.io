@@ -13,6 +13,7 @@ import { lazy, Suspense } from 'react';
 const Fountains = lazy(() => import('./components/Fountains'));
 const Michelin = lazy(() => import('./components/Michelin'));
 const Ramen = lazy(() => import('./components/Ramen'));
+const Hyakumeiten = lazy(() => import('./components/Hyakumeiten'));
 
 function App() {
   return (
@@ -33,6 +34,10 @@ function App() {
     <Route
       path="utilities/tokyo-ramen"
       element={<Suspense fallback={null}><Ramen /></Suspense>}
+    />
+    <Route
+      path="utilities/hyakumeiten/:genre"
+      element={<Suspense fallback={null}><Hyakumeiten /></Suspense>}
     />
     <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
