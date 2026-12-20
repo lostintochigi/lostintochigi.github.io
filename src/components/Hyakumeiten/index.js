@@ -172,6 +172,12 @@ function ShopDetail({ s, data, distance, now, onBack }) {
                     <p className="mic-muted">As written on Tabelog (Japanese):</p>
                 </section>
             )}
+            {s.hoursFree && s.week && (
+                <p className="mic-muted">
+                    Read from the shop's own wording on Tabelog. "From" means no closing time is given, often "until sold
+                    out". The original text is below.
+                </p>
+            )}
             {s.hoursNote && (
                 <p className="mic-muted hyaku-hours-note" lang="ja">
                     {s.hoursNote}
@@ -184,6 +190,9 @@ function ShopDetail({ s, data, distance, now, onBack }) {
                 <a className="flat-btn" href={links.apple} target="_blank" rel="noreferrer">
                     Directions (Apple Maps)
                 </a>
+                <a className="flat-btn" href={googlePlaceUrl(s)} target="_blank" rel="noreferrer">
+                    Hours on Google Maps
+                </a>
             </div>
             <p className="mic-search">
                 <a href={s.url} target="_blank" rel="noreferrer">
@@ -193,6 +202,10 @@ function ShopDetail({ s, data, distance, now, onBack }) {
         </section>
     )
 }
+
+// Google Maps search for the shop itself, which opens its place card with Google's current hours.
+const googlePlaceUrl = (s) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.nameJa} ${s.address}`)}`
 
 function ShopRow({ s, data, lists, distance, now, selected, onSelect }) {
     const status = openStatus(s.week, now)

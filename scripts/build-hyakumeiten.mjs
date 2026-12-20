@@ -83,8 +83,158 @@ export function parseJaHours(text) {
         .replace(/\s+/g, ' ')
         .trim()
     for (const spans of week) spans?.sort((a, b) => a[0] - b[0])
+    const free = gotTime ? null : parseFreeHours(text)
     const max = gotTime ? 240 : 500
-    return { week: gotTime ? week : null, note: note.length > max ? note.slice(0, max - 1) + '…' : note }
+    return {
+        week: gotTime ? week : free?.week || null,
+        free: !!free,
+        note: note.length > max ? note.slice(0, max - 1) + '…' : note,
+    }
+}
+
+// ---------- free-text hours ----------
+// Shops that write their hours by hand ("■ 営業時間\n[月～土]\n11:00～売り切れ次第終了\n■ 定休日\n日曜日").
+// Spans are [open, close]; close is null when only a start time is given ("11:00～", "18:00一斉スタート").
+// Returns { week, free: true } or null when no time could be read.
+const DAY_CHARS = '月火水木金土日'
+const DAY_SPEC = new RegExp(
+    `^[\\[【(<＜]?\\s*((?:[${DAY_CHARS}](?:曜日?)?|平日|週末|祝前日|祝後日|祝日|祝|祭日|[・、,.･～&＋+\\s])+)[\\]】)>＞]?`
+)
+const SKIP_LINE = /繁忙期|予約は|予約受付|電話|問い?合わせ|整理券|退店|入店|モーニング|朝食|年末|年始|\d+月[～、：:]|\d+月\s*\d|貼り紙|メンテナンス|配り|お知らせ|キャンセル/
+const LO = /[（(]?\s*(?:フード)?(?:L\.?\s*O\.?|LO|ラストオーダー|ラスト)[^)）]*[)）]?/gi
+
+function daysOf(spec) {
+    const s = spec.replace(/曜日?/g, '').replace(/祝前日|祝後日|祝日|祝|祭日/g, ' ')
+    const out = new Set()
+    if (/平日/.test(spec)) [1, 2, 3, 4, 5].forEach((d) => out.add(d))
+    if (/週末/.test(spec)) [0, 6].forEach((d) => out.add(d))
+    const order = [1, 2, 3, 4, 5, 6, 0]
+    const re = new RegExp(`([${DAY_CHARS}])\\s*～\\s*([${DAY_CHARS}])`, 'g')
+    let rest = s.replace(re, (_, a, b) => {
+        let i = order.indexOf(DAY[a])
+        const j = order.indexOf(DAY[b])
+        for (let n = 0; n < 7; n++, i = (i + 1) % 7) {
+            out.add(order[i])
+            if (i === j) break
+        }
+        return ' '
+    })
+    for (const ch of rest.replace(/平日|週末/g, '')) if (ch in DAY) out.add(DAY[ch])
+    return [...out]
+}
+
+function closedDaysOf(text) {
+    const t = text
+        .replace(/[（(][^)）]*[)）]/g, ' ')
+        .replace(/第[\d・･,、]+[月火水木金土日]曜?日?/g, ' ')
+        .replace(/隔週[月火水木金土日]曜?日?|祝日の[月火水木金土日]曜?日?|不定休[月火水木金土日]曜?日?/g, ' ')
+        .replace(/\d+月/g, ' ')
+    const out = new Set()
+    for (const m of t.matchAll(/([月火水木金土日])曜/g)) out.add(DAY[m[1]])
+    for (const m of t.matchAll(/(?:^|[、・･,\s])([月火水木金土日])(?=祝|[、・･,\s]|$)/g)) out.add(DAY[m[1]])
+    return [...out]
+}
+
+export function parseFreeHours(text) {
+    if (!text) return null
+    const norm = text
+        .normalize('NFKC')
+        .replace(/[〜~―－−ｰ]/g, '～')
+        .replace(/(\d{1,2}):(\d{2})\s*-\s*(?=\d)/g, '$1:$2～')
+        .replace(/a\.m\.|p\.m\./gi, '')
+        .replace(/(\d{1,2})時半/g, '$1:30')
+        .replace(/(\d{1,2})時(\d{1,2})分?/g, '$1:$2')
+        .replace(/(\d{1,2})時/g, '$1:00')
+        .replace(/(?<![\d:])([012]?\d)([0-5]\d)(?=\s*～)/g, '$1:$2')
+    const lines = norm.split('\n').map((l) => l.trim()).filter(Boolean)
+    if (/^\s*24時間営業\s*$/m.test(text) || (/24時間営業/.test(text) && !/\d[:：]\d{2}/.test(text))) {
+        return { week: Array.from({ length: 7 }, () => [[0, 1440]]), free: true }
+    }
+    const groups = [] // { days | null, spans }
+    let holidayText = ''
+    let section = 'hours'
+    let cur = null
+    for (let raw of lines) {
+        const head = raw.match(/^[■◆【\[]?\s*(営業時間|定休日)\s*[】\]◆]?\s*[:：]?\s*(.*)$/)
+        if (head) {
+            section = head[1] === '定休日' ? 'holiday' : 'hours'
+            cur = null
+            raw = head[2]
+            if (!raw) continue
+        }
+        if (BOILERPLATE.test(raw)) continue
+        if (/が定休日|定休$/.test(raw)) {
+            holidayText += ' ' + raw
+            continue
+        }
+        if (section === 'holiday') {
+            holidayText += ' ' + raw
+            continue
+        }
+        if (raw.startsWith('※') || SKIP_LINE.test(raw)) continue
+        let l = raw.replace(LO, ' ')
+        const spec = l.match(DAY_SPEC)
+        if (spec && /[月火水木金土日]|平日|週末/.test(spec[1]) && !/^\d/.test(l)) {
+            const days = daysOf(spec[1])
+            if (days.length) {
+                cur = { days, spans: [] }
+                groups.push(cur)
+                l = l.slice(spec[0].length)
+            }
+        }
+        const spans = []
+        const re = /(\d{1,2}):(\d{2})\s*(?:～\s*(?:(翌|深夜)?(\d{1,2}):(\d{2}))?|(?=(?:\s*開錠)?\s*(?:一斉)?\s*スタート))/g
+        for (const m of l.matchAll(re)) {
+            const open = +m[1] * 60 + +m[2]
+            if (open >= 1440) continue
+            let close = m[4] != null ? +m[4] * 60 + +m[5] + (m[3] ? 1440 : 0) : null
+            if (close != null && close <= open) close += 1440
+            if (close != null && close > 2880) continue
+            spans.push([open, close])
+        }
+        if (!spans.length) continue
+        if (!cur) {
+            cur = { days: null, spans: [] }
+            groups.push(cur)
+        }
+        cur.spans.push(...spans)
+    }
+    const closed = closedDaysOf(holidayText)
+    if (!groups.some((g) => g.spans.length)) return null
+    const week = Array(7).fill(null)
+    // Lines without days apply to every day; a day group ("[土・日] 11:00～") replaces them for its days.
+    const touched = new Set()
+    for (const g of [...groups.filter((x) => !x.days), ...groups.filter((x) => x.days)]) {
+        if (!g.spans.length) continue
+        for (const d of g.days || [0, 1, 2, 3, 4, 5, 6]) {
+            const keep = g.days && touched.has(d)
+            week[d] = [...(keep || !g.days ? week[d] || [] : []), ...g.spans]
+            if (g.days) touched.add(d)
+        }
+    }
+    for (const d of closed) week[d] = []
+    for (let d = 0; d < 7; d++) week[d] = week[d] && mergeSpans(week[d])
+    if (week.some((s) => s && s.length > 4)) return null
+    return { week, free: true }
+}
+
+// Sort, drop duplicates and join overlapping spans; an open-ended start inside a span is dropped.
+function mergeSpans(spans) {
+    const s = [...spans].sort((a, b) => a[0] - b[0] || (a[1] ?? 1e9) - (b[1] ?? 1e9))
+    const out = []
+    for (const [o, c] of s) {
+        const last = out[out.length - 1]
+        if (last && last[1] != null && o <= last[1]) {
+            if (c != null && c > last[1]) last[1] = c
+            continue
+        }
+        if (last && last[0] === o && last[1] == null) {
+            last[1] = c
+            continue
+        }
+        out.push([o, c])
+    }
+    return out
 }
 
 // ---------- budget ----------
@@ -203,7 +353,7 @@ function main() {
                 report.noCoords.push({ g, it })
                 continue
             }
-            const { week, note } = parseJaHours(src.hours)
+            const { week, note, free } = parseJaHours(src.hours)
             if (!week) report.noHours++
             else if (week.some((d) => d === null)) report.partialHours++
             const years = [...new Set(sel.map((i) => gl[i].year))].sort((a, b) => b - a)
@@ -230,6 +380,7 @@ function main() {
                 current: years[0] === latestYear,
                 holiday: it.holiday || null,
                 week,
+                ...(free ? { hoursFree: true } : {}),
                 hoursNote: note || null,
                 budget: parseBudget(r.budget),
                 access: firstLine(enOk ? e.access : r.access) || null,

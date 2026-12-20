@@ -1,11 +1,11 @@
 # Tabelog Hyakumeiten data report
 
-Generated 2026-12-20T06:33:00.214Z from data/hyakumeiten/raw (10974 shop pages, 10974 English pages).
+Generated 2026-12-20T10:34:10.137Z from data/hyakumeiten/raw (10974 shop pages, 10974 English pages).
 
 - Shops on maps (per genre, a shop in two genres counts twice): 11278
 - Not scraped yet / page missing: 6
 - No coordinates: 0
-- No machine-readable hours: 937; some days unknown: 1
+- No machine-readable hours: 257; some days unknown: 53
 - No English page (Japanese name shown): 0
 
 ## Genres

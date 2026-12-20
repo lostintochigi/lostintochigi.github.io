@@ -1,7 +1,8 @@
 // Opening-hours helpers for the Michelin map pages.
 // `week` comes from scripts/build-michelin.mjs: an array indexed by day
 // (0 = Sun … 6 = Sat), each entry null (unknown) or a list of [open, close]
-// spans in minutes since midnight. close > 1440 means it runs past midnight.
+// spans in minutes since midnight. close > 1440 means it runs past midnight;
+// close null means only the opening time is known ("from 11:00, until sold out").
 
 const WEEKDAYS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
 const formatters = new Map()
@@ -32,7 +33,7 @@ export const fmtTime = (m) => {
 }
 
 const fmtSpans = (spans) =>
-    spans && spans.length ? spans.map(([o, c]) => `${fmtTime(o)}–${fmtTime(c)}`).join(', ') : 'Closed'
+    spans && spans.length ? spans.map(([o, c]) => (c == null ? `from ${fmtTime(o)}` : `${fmtTime(o)}–${fmtTime(c)}`)).join(', ') : 'Closed'
 
 // { state: 'open' | 'closed' | 'unknown', label }
 export function openStatus(week, now) {
@@ -42,11 +43,14 @@ export function openStatus(week, now) {
     const m = now.minutes
 
     for (const [, c] of yesterday || []) {
-        if (c > 1440 && m < c - 1440) return { state: 'open', label: `Open now · until ${fmtTime(c)}` }
+        if (c != null && c > 1440 && m < c - 1440) return { state: 'open', label: `Open now · until ${fmtTime(c)}` }
     }
     for (const [o, c] of today || []) {
-        if (m >= o && m < c) return { state: 'open', label: `Open now · until ${fmtTime(c)}` }
+        if (c != null && m >= o && m < c) return { state: 'open', label: `Open now · until ${fmtTime(c)}` }
     }
+    // Opened earlier today with no closing time given: can't tell whether it's still open.
+    const started = (today || []).filter(([o, c]) => c == null && m >= o).pop()
+    if (started) return { state: 'unknown', label: `Opened ${fmtTime(started[0])} · closing time not listed` }
     if (today === null) return { state: 'unknown', label: 'Hours for today not listed' }
 
     const later = (today || []).find(([o]) => o > m)
